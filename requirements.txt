@@ -1,0 +1,14 @@
+# Core Simulation Dependencies
+numpy
+simpy
+networkx
+
+# API and Server
+fastapi
+uvicorn
+websockets
+
+# Artificial Intelligence (AI) and Reinforcement Learning (RL)
+torch
+gymnasium
+stable-baselines3

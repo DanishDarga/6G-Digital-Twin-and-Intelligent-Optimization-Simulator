@@ -1,0 +1,12 @@
+services:
+  simulator:
+    build: .
+    image: 6g-digital-twin-simulator:latest
+    container_name: 6g_twin_simulator
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+    volumes:
+      - ./data:/app/data  # Mounts data folder to persist model logs and runs

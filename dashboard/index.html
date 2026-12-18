@@ -1,0 +1,2440 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="UTF-8" />
+  <title>6G Digital Twin Simulator</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap");
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #04070f;
+      --bg2: #080d1a;
+      --bg3: #0d1424;
+      --border: #1a2a4a;
+      --border2: #0f1e36;
+      --gnb: #00c8ff;
+      --mec: #00ff9d;
+      --ue: #ffb84d;
+      --twin: #c084fc;
+      --red: #ff3d5a;
+      --amber: #ffb84d;
+      --green: #00ff9d;
+      --blue: #00c8ff;
+      --text: #b0c8e8;
+      --text2: #5a7a9a;
+      --mono: "Share Tech Mono", monospace;
+      --sans: "Rajdhani", sans-serif;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      overflow: hidden;
+    }
+
+    .root {
+      display: grid;
+      grid-template-rows: 42px 1fr;
+      height: 100vh;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      color: #fff;
+    }
+
+    .logo span {
+      color: var(--gnb);
+    }
+
+    .badge {
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 2px;
+      background: #00c8ff18;
+      border: 1px solid #00c8ff44;
+      color: var(--gnb);
+      letter-spacing: 0.08em;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .hud-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--text2);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text2);
+      transition: background 0.3s;
+    }
+
+    .dot.live {
+      background: var(--green);
+    }
+
+    .dot.twin {
+      background: var(--twin);
+    }
+
+    .dot.ai {
+      background: var(--green);
+    }
+
+    .dot.warn {
+      background: var(--amber);
+    }
+
+    .hud-val {
+      color: var(--text);
+      font-size: 11px;
+    }
+
+    /* Main */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      overflow: hidden;
+    }
+
+    /* Canvas */
+    .canvas-area {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .canvas-area::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(0deg,
+          transparent,
+          transparent 2px,
+          rgba(0, 0, 0, 0.06) 2px,
+          rgba(0, 0, 0, 0.06) 4px);
+    }
+
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .corner.tl {
+      top: 10px;
+      left: 10px;
+      border-top: 1px solid var(--gnb);
+      border-left: 1px solid var(--gnb);
+    }
+
+    .corner.tr {
+      top: 10px;
+      right: 10px;
+      border-top: 1px solid var(--gnb);
+      border-right: 1px solid var(--gnb);
+    }
+
+    .corner.bl {
+      bottom: 10px;
+      left: 10px;
+      border-bottom: 1px solid var(--gnb);
+      border-left: 1px solid var(--gnb);
+    }
+
+    .corner.br {
+      bottom: 10px;
+      right: 10px;
+      border-bottom: 1px solid var(--gnb);
+      border-right: 1px solid var(--gnb);
+    }
+
+    /* HUD overlays */
+    .hud-overlay {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 2px;
+      background: rgba(4, 7, 15, 0.8);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--text2);
+      backdrop-filter: blur(4px);
+      letter-spacing: 0.05em;
+    }
+
+    .hud-pill .val {
+      color: var(--green);
+    }
+
+    .hud-pill .val.warn {
+      color: var(--amber);
+    }
+
+    .hud-pill .val.crit {
+      color: var(--red);
+    }
+
+    .hud-pill .val.blue {
+      color: var(--blue);
+    }
+
+    .hud-pill .val.off {
+      color: var(--text2);
+    }
+
+    .tick-display {
+      position: absolute;
+      bottom: 16px;
+      left: 20px;
+      font-size: 10px;
+      color: var(--text2);
+      display: flex;
+      gap: 16px;
+    }
+
+    .tick-display .v {
+      color: var(--text);
+    }
+
+    /* Connection status */
+    .conn-badge {
+      position: absolute;
+      top: 18px;
+      right: 20px;
+      font-size: 9px;
+      padding: 2px 8px;
+      border-radius: 2px;
+      border: 1px solid;
+      letter-spacing: 0.08em;
+    }
+
+    .conn-badge.connected {
+      color: var(--green);
+      border-color: #00ff9d44;
+      background: #00ff9d0a;
+    }
+
+    .conn-badge.disconnected {
+      color: var(--red);
+      border-color: #ff3d5a44;
+      background: #ff3d5a0a;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: rgba(8, 13, 26, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-left: 1px solid rgba(0, 200, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      scrollbar-width: none;
+      overflow: hidden;
+    }
+
+    .sidebar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Tabbed Sidebar System */
+    .side-tabs {
+      display: flex;
+      border-bottom: 1px solid rgba(0, 200, 255, 0.15);
+      background: rgba(4, 7, 15, 0.45);
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text2);
+      font-family: "Share Tech Mono", monospace;
+      font-size: 9.5px;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      padding: 12px 0;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      text-shadow: 0 0 8px var(--gnb);
+    }
+
+    .tab-btn.active {
+      color: var(--gnb);
+      text-shadow: 0 0 8px rgba(0, 200, 255, 0.5);
+    }
+
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 15%;
+      width: 70%;
+      height: 2px;
+      background: var(--gnb);
+      box-shadow: 0 0 8px var(--gnb);
+    }
+
+    .tab-content {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      flex: 1;
+      scrollbar-width: none;
+    }
+
+    .tab-content::-webkit-scrollbar {
+      display: none;
+    }
+
+    #tab-logs {
+      height: 100%;
+    }
+
+    #tab-logs .section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding-bottom: 6px;
+    }
+
+    #tab-logs .log-box {
+      flex: 1;
+      height: 100%;
+    }
+
+    .section {
+      border-bottom: 1px solid rgba(0, 200, 255, 0.08);
+      padding: 14px 16px;
+    }
+
+    .sec-title {
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--text2);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sec-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border2);
+    }
+
+    /* KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .kpi-cell {
+      background: rgba(13, 20, 36, 0.45);
+      border: 1px solid rgba(0, 200, 255, 0.12);
+      border-radius: 4px;
+      padding: 8px 10px;
+      box-shadow: inset 0 0 10px rgba(0, 200, 255, 0.02);
+      transition: all 0.2s ease;
+    }
+
+    .kpi-cell:hover {
+      border-color: rgba(0, 200, 255, 0.3);
+      box-shadow: 0 0 12px rgba(0, 200, 255, 0.08), inset 0 0 10px rgba(0, 200, 255, 0.04);
+      transform: translateY(-1px);
+    }
+
+    .kpi-lbl {
+      font-size: 9px;
+      color: var(--text2);
+      letter-spacing: 0.06em;
+      margin-bottom: 3px;
+    }
+
+    .kpi-val {
+      font-size: 16px;
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--green);
+    }
+
+    .kpi-val.blue {
+      color: var(--blue);
+    }
+
+    .kpi-val.amber {
+      color: var(--amber);
+    }
+
+    .kpi-val.red {
+      color: var(--red);
+    }
+
+    .kpi-sub {
+      font-size: 9px;
+      color: var(--text2);
+      margin-top: 1px;
+    }
+
+    /* Node bars */
+    .node-bar {
+      margin-bottom: 8px;
+    }
+
+    .nb-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      margin-bottom: 4px;
+    }
+
+    .nb-val {
+      font-family: var(--mono);
+    }
+
+    .bar-track {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition:
+        width 0.4s ease,
+        background 0.4s ease;
+    }
+
+    /* Controls */
+    .ctrl-row {
+      margin-bottom: 10px;
+    }
+
+    .ctrl-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text2);
+      margin-bottom: 5px;
+    }
+
+    .ctrl-val {
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      -webkit-appearance: none;
+      background: rgba(26, 42, 74, 0.4);
+      border: 1px solid rgba(0, 200, 255, 0.15);
+      border-radius: 2px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    input[type="range"]:hover {
+      border-color: rgba(0, 200, 255, 0.4);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      background: var(--blue);
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 8px var(--blue);
+      transition: transform 0.1s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+      background: #fff;
+      box-shadow: 0 0 12px #fff;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-family: var(--mono);
+      letter-spacing: 0.05em;
+      background: transparent;
+      color: var(--text2);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn:hover {
+      color: var(--text);
+      border-color: var(--blue);
+      background: #00c8ff0a;
+    }
+
+    .btn.on {
+      color: var(--blue);
+      border-color: var(--blue);
+      background: #00c8ff14;
+    }
+
+    .btn.on-green {
+      color: var(--green);
+      border-color: var(--green);
+      background: #00ff9d14;
+    }
+
+    .btn.on-purple {
+      color: var(--twin);
+      border-color: var(--twin);
+      background: #c084fc14;
+    }
+
+    .btn.on-red {
+      color: var(--red);
+      border-color: var(--red);
+      background: rgba(255, 61, 90, 0.14);
+    }
+
+    .btn.on-amber {
+      color: var(--amber);
+      border-color: var(--amber);
+      background: rgba(255, 184, 77, 0.14);
+    }
+
+    .scenario-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    /* FL panel */
+    .fl-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      padding: 3px 0;
+      border-bottom: 1px solid var(--border2);
+    }
+
+    .fl-row:last-child {
+      border: none;
+    }
+
+    .fl-lbl {
+      color: var(--text2);
+    }
+
+    .fl-val {
+      color: var(--twin);
+    }
+
+    /* Log */
+    .log-box {
+      height: 120px;
+      overflow-y: auto;
+      background: rgba(4, 7, 15, 0.45);
+      border: 1px solid rgba(0, 200, 255, 0.12);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 10px;
+      line-height: 1.8;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 200, 255, 0.2) transparent;
+    }
+
+    .log-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .log-ts {
+      color: var(--text2);
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .log-badge {
+      font-size: 8px;
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-weight: bold;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: inline-block;
+    }
+
+    .log-badge.info {
+      background: rgba(0, 200, 255, 0.15);
+      color: var(--blue);
+      border: 1px solid rgba(0, 200, 255, 0.3);
+    }
+
+    .log-badge.warn {
+      background: rgba(255, 184, 77, 0.15);
+      color: var(--amber);
+      border: 1px solid rgba(255, 184, 77, 0.3);
+    }
+
+    .log-badge.err {
+      background: rgba(255, 61, 90, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(255, 61, 90, 0.3);
+    }
+
+    .log-badge.ai {
+      background: rgba(192, 132, 252, 0.15);
+      color: var(--twin);
+      border: 1px solid rgba(192, 132, 252, 0.3);
+    }
+
+    .log-badge.sys {
+      background: rgba(90, 122, 154, 0.15);
+      color: var(--text2);
+      border: 1px solid rgba(90, 122, 154, 0.3);
+    }
+
+    .log-msg {
+      color: var(--text);
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 14px;
+    }
+
+    .leg {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9px;
+      color: var(--text2);
+    }
+
+    .leg-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .leg-icon {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="root">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="logo"><span>6G</span> DIGITAL TWIN SIMULATOR</div>
+        <div class="badge">REAL PYTHON BACKEND</div>
+        <div class="badge" style="
+              color: var(--mec);
+              border-color: #00ff9d44;
+              background: #00ff9d0a;
+            ">
+          3GPP TR 38.901
+        </div>
+      </div>
+      <div class="topbar-right">
+        <!-- Play / Pause Simulation Control Button -->
+        <button class="btn" id="btn-play" onclick="cmd('toggle_sim')"
+          style="margin-right: 12px; font-weight: bold; width: 85px; height: 26px; font-size: 10px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0;">
+          ▶ RUN
+        </button>
+        <div class="hud-item">
+          <div class="dot" id="dot-sim"></div>
+          <span>SIM</span><span class="hud-val" id="hud-mode">IDLE</span>
+        </div>
+        <div class="hud-item">
+          <div class="dot" id="dot-twin"></div>
+          <span>TWIN</span><span class="hud-val" id="hud-twin">OFF</span>
+        </div>
+        <div class="hud-item">
+          <div class="dot" id="dot-ai"></div>
+          <span>AI</span><span class="hud-val" id="hud-ai">STANDBY</span>
+        </div>
+        <div class="hud-item">
+          <div class="dot warn" id="dot-ws"></div>
+          <span>WS</span><span class="hud-val" id="hud-ws">CONNECTING</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="canvas-area">
+        <canvas id="c"></canvas>
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        <div class="hud-overlay">
+          <div class="hud-pill">
+            <span>LATENCY</span><span class="val" id="o-lat">—</span>
+          </div>
+          <div class="hud-pill">
+            <span>THROUGHPUT</span><span class="val blue" id="o-thr">—</span>
+          </div>
+          <div class="hud-pill">
+            <span>AVG LOAD</span><span class="val" id="o-load">—</span>
+          </div>
+          <div class="hud-pill">
+            <span>HEALTH</span><span class="val" id="o-health">—</span>
+          </div>
+        </div>
+        <div class="tick-display">
+          <span>TICK <span class="v" id="tc-tick">0</span></span>
+          <span>UEs <span class="v" id="tc-ue">0</span></span>
+          <span>HANDOVERS <span class="v" id="tc-ho">0</span></span>
+          <span>FL ROUND <span class="v" id="tc-fl">0</span></span>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <!-- Cyberpunk Tab Bar -->
+        <div class="side-tabs">
+          <button class="tab-btn active" id="btn-tab-monitor" onclick="switchTab('tab-monitor')">MONITOR</button>
+          <button class="tab-btn" id="btn-tab-controls" onclick="switchTab('tab-controls')">CONTROLS</button>
+          <button class="tab-btn" id="btn-tab-security" onclick="switchTab('tab-security')">SECURITY</button>
+          <button class="tab-btn" id="btn-tab-logs" onclick="switchTab('tab-logs')">LOGS</button>
+        </div>
+
+        <!-- MONITOR TAB -->
+        <div class="tab-content" id="tab-monitor">
+          <!-- KPIs -->
+          <div class="section">
+            <div class="sec-title">Network KPIs</div>
+            <div class="kpi-grid">
+              <div class="kpi-cell">
+                <div class="kpi-lbl">AVG LATENCY</div>
+                <div class="kpi-val" id="k-lat">—</div>
+                <div class="kpi-sub">milliseconds</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-lbl">THROUGHPUT</div>
+                <div class="kpi-val blue" id="k-thr">—</div>
+                <div class="kpi-sub">Mbps avg</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-lbl">AVG LOAD</div>
+                <div class="kpi-val amber" id="k-load">—</div>
+                <div class="kpi-sub">across BSs</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-lbl">HEALTH</div>
+                <div class="kpi-val" id="k-health">—</div>
+                <div class="kpi-sub">network score</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Node bars -->
+          <div class="section">
+            <div class="sec-title">Node Load</div>
+            <div id="node-bars"></div>
+          </div>
+        </div>
+
+        <!-- CONTROLS TAB -->
+        <div class="tab-content" id="tab-controls" style="display: none;">
+          <!-- Controls -->
+          <div class="section">
+            <div class="sec-title">Simulation Settings</div>
+            <div class="ctrl-row">
+              <div class="ctrl-header">
+                <span>Traffic Multiplier</span><span class="ctrl-val" id="lbl-traf">1.0x</span>
+              </div>
+              <input type="range" id="sl-traf" min="1" max="30" value="10" oninput="onTraffic(this.value)" />
+            </div>
+            <div class="ctrl-row">
+              <div class="ctrl-header">
+                <span>Active UEs</span><span class="ctrl-val" id="lbl-ue">10</span>
+              </div>
+              <input type="range" id="sl-ue" min="1" max="30" value="10" oninput="onUEs(this.value)" />
+            </div>
+            <div class="btn-row" style="margin-top: 14px;">
+              <button class="btn" id="btn-twin" onclick="cmd('toggle_twin')">
+                ⟳ TWIN
+              </button>
+              <button class="btn" id="btn-ai" onclick="cmd('toggle_ai')">
+                ✦ AI
+              </button>
+            </div>
+            <div class="btn-row" style="margin-top: 8px;">
+              <button class="btn" id="btn-add-bs" onclick="togglePlacementMode('base_station')">
+                + gNB STATION
+              </button>
+              <button class="btn" id="btn-add-es" onclick="togglePlacementMode('edge_server')">
+                + EDGE SERVER
+              </button>
+            </div>
+
+            <div class="sec-title" style="margin-top: 18px">Simulated Scenarios</div>
+            <div class="scenario-row">
+              <button class="btn on" id="sc-normal" onclick="setScenario('normal')">
+                NORMAL
+              </button>
+              <button class="btn" id="sc-surge" onclick="setScenario('surge')">
+                SURGE
+              </button>
+              <button class="btn" id="sc-failure" onclick="setScenario('failure')">
+                FAILURE
+              </button>
+              <button class="btn" id="sc-handover" onclick="setScenario('handover')">
+                HANDOVER
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECURITY TAB -->
+        <div class="tab-content" id="tab-security" style="display: none;">
+          <!-- IDS Security Operations -->
+          <div class="section">
+            <div class="sec-title">Intrusion Detection System</div>
+            <div class="btn-row">
+              <button class="btn" id="btn-ddos" onclick="toggleAttackPlacementMode('ddos')">
+                ☠ DDoS ATTACK
+              </button>
+              <button class="btn" id="btn-jamming" onclick="toggleAttackPlacementMode('jamming')">
+                ⚡ JAMMING
+              </button>
+            </div>
+            <div class="btn-row" style="margin-top: 8px;">
+              <button class="btn" id="btn-mitigate" onclick="cmd('toggle_mitigation')">
+                🛡️ AUTO-MITIGATION
+              </button>
+            </div>
+            <div class="fl-row" style="margin-top: 12px;">
+              <span class="fl-lbl">IDS THREAT</span>
+              <span class="fl-val" id="ids-threat-level" style="color: var(--green); font-weight: bold;">NORMAL</span>
+            </div>
+            <div class="fl-row">
+              <span class="fl-lbl">MITIGATION</span>
+              <span class="fl-val" id="ids-mitigation-status" style="color: var(--text2);">INACTIVE</span>
+            </div>
+          </div>
+
+          <!-- FL -->
+          <div class="section">
+            <div class="sec-title">Federated Learning (FL) Security</div>
+            <div class="fl-row">
+              <span class="fl-lbl">FL ROUND</span><span class="fl-val" id="fl-round">0</span>
+            </div>
+            <div class="fl-row">
+              <span class="fl-lbl">AVG LOSS</span><span class="fl-val" id="fl-loss">—</span>
+            </div>
+            <div class="fl-row">
+              <span class="fl-lbl">STATUS</span><span class="fl-val" id="fl-status">WAITING</span>
+            </div>
+            <div class="fl-row">
+              <span class="fl-lbl">CLIENTS</span><span class="fl-val" id="fl-clients">3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOGS TAB -->
+        <div class="tab-content" id="tab-logs" style="display: none;">
+          <!-- Log -->
+          <div class="section">
+            <div class="sec-title">System Log</div>
+            <div class="log-box" id="log"></div>
+          </div>
+        </div>
+
+        <!-- GLOBAL LEGEND (Stays static at bottom of sidebar) -->
+        <div class="legend">
+          <div class="leg">
+            <svg class="leg-icon" viewBox="0 0 24 24" fill="none" stroke="var(--gnb)" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 22L12 2l7 20M2 22h20M7 16h10M9 10h6" />
+              <path d="M12 2v4M17 5a6 6 0 0 0-10 0" stroke-width="1.8" />
+            </svg>
+            gNB Station
+          </div>
+          <div class="leg">
+            <svg class="leg-icon" viewBox="0 0 24 24" fill="none" stroke="var(--mec)" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+              <line x1="4" y1="9" x2="20" y2="9" />
+              <line x1="4" y1="15" x2="20" y2="15" />
+              <circle cx="8" cy="5.5" r="1.2" fill="var(--mec)" stroke="none" />
+              <circle cx="8" cy="12" r="1.2" fill="var(--mec)" stroke="none" />
+              <circle cx="8" cy="18.5" r="1.2" fill="var(--mec)" stroke="none" />
+            </svg>
+            MEC Server
+          </div>
+          <div class="leg">
+            <svg class="leg-icon" viewBox="0 0 24 24" fill="none" stroke="var(--ue)" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+              <line x1="10" y1="18" x2="14" y2="18" />
+              <line x1="8" y1="6" x2="16" y2="6" />
+            </svg>
+            UE Device
+          </div>
+          <div class="leg">
+            <svg class="leg-icon" viewBox="0 0 24 24" fill="none" stroke="var(--twin)" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"
+                stroke-dasharray="3 3" />
+              <path d="M12 16c2.209 0 4-1.791 4-4s-1.791-4-4-4-4 1.791-4 4 1.791 4 4 4z" />
+            </svg>
+            Digital Twin
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    let W, H, dpr;
+
+    // ── Real data from Python backend ─────────────────────────────────────────────
+    let pyNodes = [];
+    let pyEdges = [];
+    let pyUEs = [];
+    let pyArea = 500;
+    let totalHandovers = 0;
+    let particles = [],
+      pulseRings = [];
+    let tick = 0,
+      frameCount = 0;
+    let isRunning = false,
+      isTwin = false,
+      isAI = false;
+    let logCount = 0;
+
+    // ── Smooth Interpolation & Interaction State ──────────────────────────────
+    let visualUEs = [];
+    let visualNodes = [];
+    let targetKPIs = { latency: 0, throughput: 0, load: 0, health: 0 };
+    let visualKPIs = { latency: 0, throughput: 0, load: 0, health: 0 };
+    let predictionsData = {};
+    let mouseX = -1000, mouseY = -1000;
+    let nodeThreats = {};
+    let lastUEConnections = {};
+    let attackPlacementMode = null; // null, 'ddos', 'jamming'
+    let radarAngle = 0;
+
+    const C = {
+      gnb: "#00c8ff",
+      mec: "#00ff9d",
+      ue: "#ffb84d",
+      twin: "#c084fc",
+      red: "#ff3d5a",
+      amber: "#ffb84d",
+      green: "#00ff9d",
+      link: "rgba(0,200,255,0.07)",
+      linkHot: "rgba(255,61,90,0.45)",
+      grid: "rgba(0,200,255,0.022)",
+    };
+
+    const R_BS = 18; // Base Station visual radius
+    const R_ES = 16; // Edge Server visual radius
+
+    // ── Resize & coordinate mapping ───────────────────────────────────────────────
+    function resize() {
+      dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      W = rect.width;
+      H = rect.height;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width = W + "px";
+      canvas.style.height = H + "px";
+      ctx.scale(dpr, dpr);
+    }
+
+    // Map simulator coordinates (0-500) to canvas pixels
+    function mx(x) {
+      return (x / pyArea) * W * 0.85 + W * 0.075;
+    }
+    function my(y) {
+      return (y / pyArea) * H * 0.85 + H * 0.075;
+    }
+
+    // ── WebSocket connection to Python backend ────────────────────────────────────
+    let ws;
+    function connectWS() {
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+      ws.onopen = () => {
+        document.getElementById("dot-ws").className = "dot live";
+        document.getElementById("hud-ws").textContent = "LIVE";
+        addLog("WebSocket connected to Python backend", "info");
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        handleData(data);
+      };
+
+      ws.onclose = () => {
+        document.getElementById("dot-ws").className = "dot warn";
+        document.getElementById("hud-ws").textContent = "OFFLINE";
+        addLog("Connection lost — retrying in 2s", "err");
+        setTimeout(connectWS, 2000);
+      };
+
+      ws.onerror = () => {
+        document.getElementById("hud-ws").textContent = "ERROR";
+      };
+    }
+
+    // ── Handle incoming Python data ───────────────────────────────────────────────
+    let prevAI = false,
+      prevTwin = false,
+      prevRunning = false;
+
+    function handleData(data) {
+      tick = data.tick;
+      isRunning = data.running;
+      isTwin = data.twin_enabled;
+      isAI = data.ai_enabled;
+      pyArea = data.sim_area || 500;
+
+      if (data.traffic_multiplier !== undefined) {
+        document.getElementById("sl-traf").value = Math.round(data.traffic_multiplier * 10);
+        document.getElementById("lbl-traf").textContent = data.traffic_multiplier.toFixed(1) + "x";
+      }
+      if (data.num_ues !== undefined) {
+        document.getElementById("sl-ue").value = data.num_ues;
+        document.getElementById("lbl-ue").textContent = data.num_ues;
+      }
+
+      // Store node/edge/UE data
+      pyNodes = data.nodes || [];
+      pyEdges = data.edges || [];
+      pyUEs = data.ues || [];
+
+      // Detect Handover Events and spawn visual alerts
+      pyUEs.forEach((ue) => {
+        const prevBS = lastUEConnections[ue.id];
+        const currBS = ue.connected_bs;
+        if (prevBS !== undefined && currBS !== prevBS && currBS !== null && prevBS !== null) {
+          spawnPulse(mx(ue.x), my(ue.y), C.ue, 40);
+          addLog(`[HANDOVER] ${ue.id} transferred to ${currBS}`, "info");
+        }
+        lastUEConnections[ue.id] = currBS;
+      });
+
+
+
+      // AI decision pulses
+      if (isAI && isRunning && Math.random() < 0.08) {
+        const dtNode = pyNodes.find(
+          (n) => n.type === "edge_server" || n.id === "ES_0",
+        );
+        if (dtNode) spawnPulse(mx(dtNode.x), my(dtNode.y), C.twin, 55);
+      }
+
+      // KPI display
+      const kpi = data.kpi || {};
+      totalHandovers += kpi.handovers || 0;
+
+      updateKPIs(kpi, data.fl || {}, data.predictions || {});
+      updateTopbar(data);
+      updateBars();
+      updateFL(data.fl || {});
+
+      // State change logs
+      if (isRunning !== prevRunning) {
+        addLog(
+          isRunning ? "Simulation STARTED" : "Simulation PAUSED",
+          isRunning ? "info" : "warn",
+        );
+        prevRunning = isRunning;
+      }
+      if (isTwin !== prevTwin) {
+        addLog(
+          isTwin ? "Digital Twin SYNC ON" : "Digital Twin OFFLINE",
+          isTwin ? "ai" : "warn",
+        );
+        prevTwin = isTwin;
+      }
+      if (isAI !== prevAI) {
+        addLog(
+          isAI
+            ? "AI Agent ACTIVATED — PPO taking control"
+            : "AI Agent STANDBY",
+          isAI ? "ai" : "warn",
+        );
+        prevAI = isAI;
+      }
+
+      // Anomaly and security alerts from twin predictions
+      let overallThreat = "NORMAL";
+      if (data.predictions) {
+        for (const [bs_id, pred] of Object.entries(data.predictions)) {
+          const oldThreat = nodeThreats[bs_id] || "NORMAL";
+          const newThreat = pred.threat_level || "NORMAL";
+
+          if (newThreat !== oldThreat) {
+            nodeThreats[bs_id] = newThreat;
+            if (newThreat === "DDOS") {
+              addLog(`[ALERT] IDS detected DDoS Attack on ${bs_id}! (Confidence: ${(pred.threat_confidence * 100).toFixed(1)}%)`, "err");
+            } else if (newThreat === "JAMMING") {
+              addLog(`[ALERT] IDS detected Jamming on ${bs_id}! (Confidence: ${(pred.threat_confidence * 100).toFixed(1)}%)`, "warn");
+            } else if (newThreat === "NORMAL") {
+              addLog(`[IDS] Threat cleared on ${bs_id}. Status: NORMAL`, "info");
+            }
+          }
+
+          if (data.auto_mitigation && pred.attack_state) {
+            if (!nodeThreats[bs_id + "_mitigated"]) {
+              addLog(`[MITIGATION] Isolating ${bs_id} and forcing handovers of connected UEs`, "info");
+              nodeThreats[bs_id + "_mitigated"] = true;
+            }
+          } else if (!pred.attack_state) {
+            nodeThreats[bs_id + "_mitigated"] = false;
+          }
+
+          // Also log standard anomalies if not under known attack, but they are flagged
+          if (pred.anomaly && newThreat === "NORMAL" && Math.random() < 0.1) {
+            addLog("Traffic anomaly flagged on " + bs_id, "warn");
+          }
+
+          if (newThreat !== "NORMAL") {
+            overallThreat = newThreat;
+          }
+        }
+      }
+
+      // Update security operations panel
+      const threatLevelEl = document.getElementById("ids-threat-level");
+      if (threatLevelEl) {
+        threatLevelEl.textContent = overallThreat;
+        if (overallThreat === "DDOS") {
+          threatLevelEl.style.color = "var(--red)";
+        } else if (overallThreat === "JAMMING") {
+          threatLevelEl.style.color = "var(--amber)";
+        } else {
+          threatLevelEl.style.color = "var(--green)";
+        }
+      }
+
+      const mitigateStatusEl = document.getElementById("ids-mitigation-status");
+      if (mitigateStatusEl) {
+        const autoMit = data.auto_mitigation;
+        mitigateStatusEl.textContent = autoMit ? "ACTIVE (REROUTING)" : "INACTIVE";
+        mitigateStatusEl.style.color = autoMit ? "var(--green)" : "var(--text2)";
+
+        const mitBtn = document.getElementById("btn-mitigate");
+        if (mitBtn) {
+          mitBtn.className = autoMit ? "btn on-green" : "btn";
+          mitBtn.textContent = autoMit ? "🛡️ AUTO-MITIGATION ✓" : "🛡️ AUTO-MITIGATION";
+        }
+      }
+
+      // Tick display
+      document.getElementById("tc-tick").textContent = tick;
+      document.getElementById("tc-ue").textContent = pyUEs.length;
+      document.getElementById("tc-ho").textContent = totalHandovers;
+      document.getElementById("tc-fl").textContent =
+        (data.fl || {}).round || 0;
+    }
+
+    function updateKPIs(kpi, fl, predictions) {
+      targetKPIs.latency = kpi.avg_latency || 0;
+      targetKPIs.throughput = kpi.avg_throughput || 0;
+      targetKPIs.load = kpi.avg_load || 0;
+      targetKPIs.health = kpi.health || 0;
+
+      predictionsData = predictions || {};
+    }
+
+    function updateTopbar(data) {
+      const simDot = document.getElementById("dot-sim");
+      simDot.className = "dot" + (isRunning ? " live" : "");
+      document.getElementById("hud-mode").textContent = isRunning
+        ? "LIVE"
+        : "IDLE";
+
+      const twDot = document.getElementById("dot-twin");
+      twDot.className = "dot" + (isTwin ? " twin" : "");
+      document.getElementById("hud-twin").textContent = isTwin
+        ? "ACTIVE"
+        : "OFF";
+
+      const aiDot = document.getElementById("dot-ai");
+      aiDot.className = "dot" + (isAI ? " ai" : "");
+      document.getElementById("hud-ai").textContent = isAI
+        ? "ACTIVE"
+        : "STANDBY";
+
+      // Button states
+      document.getElementById("btn-play").className = isRunning
+        ? "btn on"
+        : "btn";
+      document.getElementById("btn-play").textContent = isRunning
+        ? "⏸ PAUSE"
+        : "▶ RUN";
+      document.getElementById("btn-twin").className = isTwin
+        ? "btn on-purple"
+        : "btn";
+      document.getElementById("btn-twin").textContent = isTwin
+        ? "⟳ TWIN ✓"
+        : "⟳ TWIN";
+      document.getElementById("btn-ai").className = isAI
+        ? "btn on-green"
+        : "btn";
+      document.getElementById("btn-ai").textContent = isAI
+        ? "✦ AI ✓"
+        : "✦ AI";
+    }
+
+    function updateBars() {
+      const container = document.getElementById("node-bars");
+      pyNodes.forEach((node) => {
+        let bar = document.getElementById("nbf-" + node.id);
+        let val = document.getElementById("nbv-" + node.id);
+        if (!bar) {
+          // Create bar if not exists
+          const div = document.createElement("div");
+          div.className = "node-bar";
+          div.innerHTML = `<div class="nb-header"><span>${node.id}</span><span class="nb-val" id="nbv-${node.id}">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="nbf-${node.id}" style="width:0%"></div></div>`;
+          container.appendChild(div);
+          bar = document.getElementById("nbf-" + node.id);
+          val = document.getElementById("nbv-" + node.id);
+        }
+        const pct = Math.round(node.load * 100);
+        bar.style.width = pct + "%";
+        bar.style.background =
+          node.load > 0.8 ? C.red : node.load > 0.6 ? C.amber : C.gnb;
+        if (val) val.textContent = node.active ? pct + "%" : "FAILED";
+      });
+    }
+
+    function updateFL(fl) {
+      document.getElementById("fl-round").textContent = fl.round || 0;
+      document.getElementById("fl-loss").textContent = fl.avg_loss
+        ? fl.avg_loss.toFixed(5)
+        : "—";
+      document.getElementById("fl-status").textContent = fl.converged
+        ? "✓ CONVERGED"
+        : fl.round > 0
+          ? "TRAINING"
+          : "WAITING";
+      document.getElementById("fl-status").style.color = fl.converged
+        ? "var(--green)"
+        : "var(--twin)";
+    }
+
+    function setHud(id, val, cls) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = val;
+      el.className = "val" + (cls ? " " + cls : "");
+    }
+
+    // ── Particles & pulses ────────────────────────────────────────────────────────
+    function spawnPacket(fx, fy, tx, ty, col, sz) {
+      particles.push({
+        x: fx,
+        y: fy,
+        tx,
+        ty,
+        prog: 0,
+        speed: 0.05 + Math.random() * 0.04,
+        col: col || C.gnb,
+        sz: sz || 2,
+      });
+    }
+
+    function spawnPulse(x, y, col, maxR) {
+      pulseRings.push({ x, y, r: 4, maxR: maxR || 60, col, alpha: 0.7 });
+    }
+
+    // ── Draw ──────────────────────────────────────────────────────────────────────
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = C.grid;
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+
+
+      // ── Draw Coordinate Borders ──
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 200, 255, 0.25)";
+      ctx.font = "8px var(--mono)";
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let x = 40; x < W; x += 120) {
+        const latVal = (rx(x)).toFixed(0);
+        ctx.fillText(`LNG ${latVal}°E`, x, 12);
+        ctx.fillText(`LNG ${latVal}°E`, x, H - 12);
+      }
+
+      ctx.textAlign = "left";
+      for (let y = 40; y < H; y += 80) {
+        const lonVal = (ry(y)).toFixed(0);
+        ctx.fillText(`LAT ${lonVal}°N`, 12, y);
+        ctx.fillText(`LAT ${lonVal}°N`, W - 58, y);
+      }
+      ctx.restore();
+
+      if (pyNodes.length === 0) {
+        drawWaiting();
+        return;
+      }
+
+      // ── Visual state smooth interpolation update ──
+      // 1. Interpolate Nodes (loads & positions)
+      pyNodes.forEach(targetNode => {
+        let visNode = visualNodes.find(n => n.id === targetNode.id);
+        if (!visNode) {
+          visNode = { ...targetNode };
+          visualNodes.push(visNode);
+        } else {
+          visNode.x += (targetNode.x - visNode.x) * 0.1;
+          visNode.y += (targetNode.y - visNode.y) * 0.1;
+          visNode.load += (targetNode.load - visNode.load) * 0.1;
+          visNode.active = targetNode.active;
+          visNode.type = targetNode.type;
+          visNode.latency = targetNode.latency;
+          visNode.connected_ues = targetNode.connected_ues;
+          visNode.attack_state = targetNode.attack_state;
+        }
+      });
+      visualNodes = visualNodes.filter(visNode => pyNodes.some(targetNode => targetNode.id === visNode.id));
+
+      // 2. Interpolate UEs (positions)
+      pyUEs.forEach(targetUE => {
+        let visUE = visualUEs.find(u => u.id === targetUE.id);
+        if (!visUE) {
+          visUE = { ...targetUE };
+          visualUEs.push(visUE);
+        } else {
+          visUE.x += (targetUE.x - visUE.x) * 0.12;
+          visUE.y += (targetUE.y - visUE.y) * 0.12;
+          visUE.connected_bs = targetUE.connected_bs;
+        }
+      });
+      visualUEs = visualUEs.filter(visUE => pyUEs.some(targetUE => targetUE.id === visUE.id));
+
+      // 3. Interpolate KPIs and update DOM smoothly
+      visualKPIs.latency += (targetKPIs.latency - visualKPIs.latency) * 0.1;
+      visualKPIs.throughput += (targetKPIs.throughput - visualKPIs.throughput) * 0.1;
+      visualKPIs.load += (targetKPIs.load - visualKPIs.load) * 0.1;
+      visualKPIs.health += (targetKPIs.health - visualKPIs.health) * 0.1;
+
+      const latEl = document.getElementById("k-lat");
+      if (latEl) {
+        latEl.textContent = visualKPIs.latency.toFixed(2) + "ms";
+        latEl.className = "kpi-val" + (visualKPIs.latency < 2 ? "" : visualKPIs.latency < 8 ? " amber" : " red");
+      }
+      const thrEl = document.getElementById("k-thr");
+      if (thrEl) thrEl.textContent = visualKPIs.throughput.toFixed(0);
+      const loadEl = document.getElementById("k-load");
+      if (loadEl) loadEl.textContent = (visualKPIs.load * 100).toFixed(1) + "%";
+      const hEl = document.getElementById("k-health");
+      if (hEl) {
+        hEl.textContent = visualKPIs.health.toFixed(1) + "%";
+        hEl.className = "kpi-val" + (visualKPIs.health > 70 ? "" : visualKPIs.health > 50 ? " amber" : " red");
+      }
+
+      setHud("o-lat", visualKPIs.latency.toFixed(2) + "ms", visualKPIs.latency < 2 ? "" : visualKPIs.latency < 8 ? "warn" : "crit");
+      setHud("o-thr", visualKPIs.throughput.toFixed(0) + " Mbps", "blue");
+      setHud("o-load", (visualKPIs.load * 100).toFixed(1) + "%", visualKPIs.load < 0.4 ? "" : visualKPIs.load < 0.7 ? "warn" : "crit");
+      setHud("o-health", visualKPIs.health.toFixed(1) + "%", visualKPIs.health > 70 ? "" : visualKPIs.health > 50 ? "warn" : "crit");
+
+      // Update load bars dynamically using visualNodes for smooth animations
+      visualNodes.forEach((node) => {
+        let bar = document.getElementById("nbf-" + node.id);
+        let val = document.getElementById("nbv-" + node.id);
+        if (bar) {
+          const pct = Math.round(node.load * 100);
+          bar.style.width = pct + "%";
+          bar.style.background = node.load > 0.8 ? C.red : node.load > 0.6 ? C.amber : C.gnb;
+          if (val) val.textContent = node.active ? pct + "%" : "FAILED";
+        }
+      });
+      // Coverage rings (twin mode)
+      if (isTwin) {
+        visualNodes
+          .filter((n) => n.type === "base_station" && n.active)
+          .forEach((n) => {
+            const cx = mx(n.x),
+              cy = my(n.y),
+              r = W * 0.16;
+            const gr = ctx.createRadialGradient(cx, cy, 10, cx, cy, r);
+            gr.addColorStop(0, "rgba(0,200,255,0.04)");
+            gr.addColorStop(1, "transparent");
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = gr;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(0,200,255,0.06)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 8]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          });
+      }
+
+      // Edges
+      pyEdges.forEach((e) => {
+        const src = visualNodes.find((n) => n.id === e.source);
+        const tgt = visualNodes.find((n) => n.id === e.target);
+        if (!src || !tgt || !src.active || !tgt.active) return;
+        const congested = src.load > 0.75 || tgt.load > 0.75;
+        ctx.beginPath();
+        ctx.moveTo(mx(src.x), my(src.y));
+        ctx.lineTo(mx(tgt.x), my(tgt.y));
+        ctx.strokeStyle = congested ? C.linkHot : C.link;
+        ctx.lineWidth = congested ? 1.5 : 0.8;
+        if (isTwin) ctx.setLineDash([4, 8]);
+        else ctx.setLineDash([]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Draw backhaul link latency label permanently in the middle of each link
+        const midX = (mx(src.x) + mx(tgt.x)) / 2;
+        const midY = (my(src.y) + my(tgt.y)) / 2;
+        ctx.fillStyle = congested ? "rgba(255, 61, 90, 0.85)" : "rgba(0, 200, 255, 0.6)";
+        ctx.font = '7.5px "Share Tech Mono",monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(e.latency.toFixed(1) + "ms", midX, midY - 6);
+      });
+
+      // UE links with animated streaming dash beams & traveling light pulses
+      visualUEs.forEach((u) => {
+        const bs = visualNodes.find((n) => n.id === u.connected_bs);
+        if (!bs || !bs.active) return;
+
+        const x1 = mx(u.x), y1 = my(u.y);
+        const x2 = mx(bs.x), y2 = my(bs.y);
+
+        // 1. Draw static thin backing link
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = "rgba(255,184,77,0.08)";
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+
+        // 2. Draw animated moving neon beam dashes
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = "rgba(255,184,77,0.22)";
+        ctx.lineWidth = 0.8;
+        ctx.setLineDash([4, 12]);
+        ctx.lineDashOffset = -(frameCount * 0.45);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Draw high-tech traveling packet light pulse
+        if (isRunning) {
+          const speed = 0.02;
+          const offset = (frameCount * speed + u.id * 0.1) % 1.0;
+          const px = x1 + (x2 - x1) * offset;
+          const py = y1 + (y2 - y1) * offset;
+
+          ctx.beginPath();
+          ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,184,77,0.7)";
+          ctx.fill();
+        }
+      });
+
+      // Pulse rings
+      pulseRings = pulseRings.filter((p) => {
+        p.r += 1.8;
+        p.alpha *= 0.93;
+        if (p.alpha < 0.02) return false;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.strokeStyle =
+          p.col +
+          Math.round(p.alpha * 255)
+            .toString(16)
+            .padStart(2, "0");
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        return true;
+      });
+
+      // Particles
+      particles = particles.filter((p) => {
+        p.prog += p.speed;
+        if (p.prog >= 1) return false;
+        const x = p.x + (p.tx - p.x) * p.prog,
+          y = p.y + (p.ty - p.y) * p.prog;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, p.sz * 3);
+        g.addColorStop(0, p.col + "bb");
+        g.addColorStop(1, "transparent");
+        ctx.beginPath();
+        ctx.arc(x, y, p.sz * 3, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, p.sz, 0, Math.PI * 2);
+        ctx.fillStyle = p.col;
+        ctx.fill();
+        return true;
+      });
+
+      // Nodes
+      visualNodes.forEach((n) => {
+        const cx = mx(n.x),
+          cy = my(n.y);
+        const isBS = n.type === "base_station";
+        const isES = n.type === "edge_server";
+        const col = isBS ? C.gnb : isES ? C.mec : C.twin;
+        const r = isBS ? R_BS : isES ? R_ES : 20;
+
+        // DDoS Attack visuals: red hexagon shield and rapid pulsing red rings
+        if (isBS && n.attack_state === "ddos") {
+          const ddosPulse = (frameCount % 15) / 15;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + 5 + ddosPulse * 28, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255, 61, 90, " + (1 - ddosPulse) + ")";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(255, 61, 90, 0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let side = 0; side < 6; side++) {
+            const angle = (side * Math.PI) / 3 + (frameCount * 0.01);
+            const sx = cx + (r + 10) * Math.cos(angle);
+            const sy = cy + (r + 10) * Math.sin(angle);
+            if (side === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+
+        // Jamming Attack visuals: yellow-orange glitchy static noise waves
+        if (isBS && n.attack_state === "jamming") {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 184, 77, 0.4)";
+          ctx.lineWidth = 1.0;
+          for (let wave = 0; wave < 3; wave++) {
+            const radius = r + 8 + wave * 10 + (frameCount % 10) * 0.7;
+            ctx.beginPath();
+            for (let angle = 0; angle < Math.PI * 2; angle += 0.25) {
+              const noise = (Math.random() - 0.5) * 4.5;
+              const wx = cx + (radius + noise) * Math.cos(angle);
+              const wy = cy + (radius + noise) * Math.sin(angle);
+              if (angle === 0) ctx.moveTo(wx, wy);
+              else ctx.lineTo(wx, wy);
+            }
+            ctx.closePath();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (!n.active) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = "#0a0303";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255, 61, 90, 0.35)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(100, 110, 130, 0.4)";
+          if (isBS) {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, cy + 10);
+            ctx.lineTo(cx - 2.2, cy - 4);
+            ctx.lineTo(cx + 2.2, cy - 4);
+            ctx.lineTo(cx + 5, cy + 10);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 6, cy - 4);
+            ctx.lineTo(cx + 6, cy - 4);
+            ctx.stroke();
+          } else if (isES) {
+            ctx.strokeRect(cx - 7, cy - 9, 14, 18);
+          }
+
+          ctx.strokeStyle = C.red;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cx - 5, cy - 5);
+          ctx.lineTo(cx + 5, cy + 5);
+          ctx.moveTo(cx + 5, cy - 5);
+          ctx.lineTo(cx - 5, cy + 5);
+          ctx.stroke();
+
+          ctx.fillStyle = C.red + "bb";
+          ctx.font = '9px "Share Tech Mono",monospace';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(n.id, cx, cy + r + 5);
+          ctx.fillStyle = C.red + "55";
+          ctx.fillText("FAILED", cx, cy + r + 16);
+          return;
+        }
+
+        // Dynamic Load-Dependent Node Aura Glow
+        const auraGlowSize = r * (2.2 + n.load * 3.0);
+        const auraPulseSpeed = isRunning ? (0.04 + n.load * 0.08) : 0.03;
+        const auraPulse = Math.sin(frameCount * auraPulseSpeed) * 0.15 + 0.85;
+
+        const auraCol = n.attack_state === "ddos" ? C.red : (n.attack_state === "jamming" ? C.amber : (n.load > 0.8 ? C.red : (n.load > 0.5 ? C.amber : col)));
+
+        const grd = ctx.createRadialGradient(
+          cx,
+          cy,
+          r * 0.3,
+          cx,
+          cy,
+          auraGlowSize * auraPulse,
+        );
+        grd.addColorStop(0, auraCol + "28");
+        grd.addColorStop(0.5, auraCol + "08");
+        grd.addColorStop(1, "transparent");
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, auraGlowSize * auraPulse, 0, Math.PI * 2);
+        ctx.fillStyle = grd;
+        ctx.fill();
+
+        // Pulse ring
+        if (isRunning) {
+          const pv =
+            Math.sin(
+              frameCount * 0.05 + n.id.charCodeAt(n.id.length - 1) * 0.9,
+            ) *
+            0.5 +
+            0.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + 5 + pv * 7, 0, Math.PI * 2);
+          ctx.strokeStyle = col + "22";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        // Load arc
+        if (!isES || true) {
+          ctx.beginPath();
+          ctx.arc(
+            cx,
+            cy,
+            r + 3,
+            -Math.PI / 2,
+            -Math.PI / 2 + n.load * Math.PI * 2,
+          );
+          const lc = n.load > 0.8 ? C.red : n.load > 0.6 ? C.amber : col;
+          ctx.strokeStyle = lc + "bb";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        // Glitchy offset under attack
+        let drawCx = cx;
+        let drawCy = cy;
+        if (n.active && (n.attack_state === "ddos" || n.attack_state === "jamming")) {
+          if (frameCount % 4 === 0) {
+            drawCx += (Math.random() - 0.5) * 2;
+            drawCy += (Math.random() - 0.5) * 2;
+          }
+        }
+
+        // Container Body with high-tech brackets
+        ctx.beginPath();
+        ctx.arc(drawCx, drawCy, r, 0, Math.PI * 2);
+        ctx.fillStyle = "#04070f";
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // High-tech decorative corner brackets around container
+        ctx.strokeStyle = col + "66";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 4; i++) {
+          const bracketAngle = i * Math.PI / 2 + Math.PI / 4;
+          ctx.beginPath();
+          ctx.arc(drawCx, drawCy, r + 2.5, bracketAngle - 0.15, bracketAngle + 0.15);
+          ctx.stroke();
+        }
+
+        // Icon Vector Drawings
+        if (isBS) {
+          // Base Station: Cell Tower Lattice Structure
+          ctx.beginPath();
+          ctx.moveTo(drawCx - 5, drawCy + 10);
+          ctx.lineTo(drawCx - 2.2, drawCy - 4);
+          ctx.lineTo(drawCx + 2.2, drawCy - 4);
+          ctx.lineTo(drawCx + 5, drawCy + 10);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Lattice cross braces
+          ctx.beginPath();
+          ctx.moveTo(drawCx - 4.5, drawCy + 6);
+          ctx.lineTo(drawCx + 4.5, drawCy + 6);
+          ctx.moveTo(drawCx - 3.5, drawCy + 1);
+          ctx.lineTo(drawCx + 3.5, drawCy + 1);
+          ctx.moveTo(drawCx - 5, drawCy + 10);
+          ctx.lineTo(drawCx + 4.5, drawCy + 6);
+          ctx.moveTo(drawCx + 5, drawCy + 10);
+          ctx.lineTo(drawCx - 4.5, drawCy + 6);
+          ctx.moveTo(drawCx - 4.5, drawCy + 6);
+          ctx.lineTo(drawCx + 3.5, drawCy + 1);
+          ctx.moveTo(drawCx + 4.5, drawCy + 6);
+          ctx.lineTo(drawCx - 3.5, drawCy + 1);
+          ctx.moveTo(drawCx - 3.5, drawCy + 1);
+          ctx.lineTo(drawCx + 2.2, drawCy - 4);
+          ctx.moveTo(drawCx + 3.5, drawCy + 1);
+          ctx.lineTo(drawCx - 2.2, drawCy - 4);
+          ctx.strokeStyle = col + "88";
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+
+          // Top platform and panel antennas
+          ctx.beginPath();
+          ctx.moveTo(drawCx - 6, drawCy - 4);
+          ctx.lineTo(drawCx + 6, drawCy - 4);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.fillStyle = col;
+          ctx.fillRect(drawCx - 4.5, drawCy - 9, 1.5, 5); // Left antenna
+          ctx.fillRect(drawCx - 0.7, drawCy - 10, 1.5, 6); // Center antenna
+          ctx.fillRect(drawCx + 3, drawCy - 9, 1.5, 5); // Right antenna
+
+          // Signal wave animations
+          if (isRunning) {
+            const wavePulse = (frameCount * 0.04) % 1;
+            ctx.strokeStyle = col;
+            for (let w = 0; w < 2; w++) {
+              const waveR = 8 + w * 7 + wavePulse * 5;
+              const waveAlpha = (1 - (waveR - 8) / 12) * 0.45;
+              if (waveAlpha > 0) {
+                ctx.save();
+                ctx.globalAlpha = waveAlpha;
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                ctx.arc(drawCx, drawCy - 10, waveR, -Math.PI * 0.7, -Math.PI * 0.3);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(drawCx, drawCy - 10, waveR, Math.PI * 0.3, Math.PI * 0.7);
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+            // Blinking beacon dot on the very top of the center antenna
+            if (frameCount % 40 < 20) {
+              ctx.beginPath();
+              ctx.arc(drawCx, drawCy - 10, 1.2, 0, Math.PI * 2);
+              ctx.fillStyle = C.red;
+              ctx.fill();
+            }
+          }
+
+          // Attack Status Badge overlays
+          if (n.attack_state) {
+            ctx.beginPath();
+            ctx.arc(drawCx + r - 3, drawCy - r + 3, 5, 0, Math.PI * 2);
+            ctx.fillStyle = n.attack_state === "ddos" ? C.red : C.amber;
+            ctx.fill();
+
+            ctx.fillStyle = "#04070f";
+            ctx.font = "bold 8px var(--mono)";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            if (n.attack_state === "ddos") {
+              ctx.fillText("!", drawCx + r - 3, drawCy - r + 3);
+            } else if (n.attack_state === "jamming") {
+              ctx.fillText("⚡", drawCx + r - 3, drawCy - r + 3);
+            }
+          }
+        } else if (isES) {
+          // Edge Server: Rack Cabinet
+          ctx.fillStyle = "#080e1c";
+          ctx.fillRect(drawCx - 7, drawCy - 9, 14, 18);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(drawCx - 7, drawCy - 9, 14, 18);
+
+          // Draw 3 server blade slots
+          for (let b = 0; b < 3; b++) {
+            const bladeY = drawCy - 7 + b * 5;
+            ctx.fillStyle = "#02040a";
+            ctx.fillRect(drawCx - 5.5, bladeY, 11, 3.5);
+            ctx.strokeStyle = col + "22";
+            ctx.lineWidth = 0.5;
+            ctx.strokeRect(drawCx - 5.5, bladeY, 11, 3.5);
+
+            // Blinking LED indicator
+            let ledColor = C.green;
+            if (n.load > 0.8) {
+              ledColor = C.red;
+            } else if (n.load > 0.55) {
+              ledColor = C.amber;
+            }
+
+            const blink = (frameCount + b * 12) % 24 < 12;
+            ctx.beginPath();
+            ctx.arc(drawCx + 3, bladeY + 1.8, 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = blink ? ledColor : "rgba(80, 80, 80, 0.2)";
+            ctx.fill();
+
+            // Blade slot lines
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+            ctx.beginPath();
+            ctx.moveTo(drawCx - 4, bladeY + 1.8);
+            ctx.lineTo(drawCx, bladeY + 1.8);
+            ctx.stroke();
+          }
+
+          // Rack Ears (handles on sides)
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(drawCx - 8.5, drawCy - 7);
+          ctx.lineTo(drawCx - 8.5, drawCy + 7);
+          ctx.moveTo(drawCx + 8.5, drawCy - 7);
+          ctx.lineTo(drawCx + 8.5, drawCy + 7);
+          ctx.stroke();
+        } else {
+          // Twin rotating rings
+          const a = frameCount * 0.025;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.2;
+          ctx.save();
+          ctx.translate(drawCx, drawCy);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 11, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 11, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(drawCx, drawCy, 3, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+        }
+
+        // High-contrast permanent HUD status and metrics labels (visible at all times)
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        
+        // 1. Node ID label
+        ctx.fillStyle = "#ffffff";
+        ctx.font = 'bold 9.5px "Share Tech Mono",monospace';
+        ctx.fillText(n.id, cx, cy + r + 5);
+
+        // 2. Telemetry metrics: Load & Latency
+        const loadText = Math.round(n.load * 100) + "%";
+        const latText = n.latency ? n.latency.toFixed(1) + "ms" : "N/A";
+        ctx.fillStyle = "rgba(176, 200, 232, 0.85)";
+        ctx.font = '9px "Share Tech Mono",monospace';
+        
+        if (isBS) {
+          ctx.fillText(`Ld:${loadText} | Lt:${latText}`, cx, cy + r + 16);
+        } else {
+          ctx.fillText(`Load: ${loadText}`, cx, cy + r + 16);
+        }
+
+        // 3. Security classification alert badge
+        const pred = predictionsData[n.id];
+        const threat = pred ? pred.threat_level : "NORMAL";
+        const anomaly = pred ? pred.anomaly : false;
+
+        if (!n.active) {
+          ctx.fillStyle = C.red;
+          ctx.font = 'bold 9px "Share Tech Mono",monospace';
+          ctx.fillText("[NODE FAILED]", cx, cy + r + 27);
+        } else if (isBS && n.attack_state) {
+          ctx.fillStyle = n.attack_state === "ddos" ? C.red : C.amber;
+          ctx.font = 'bold 9px "Share Tech Mono",monospace';
+          ctx.fillText(`[${n.attack_state.toUpperCase()} ATTACK]`, cx, cy + r + 27);
+        } else if (isBS && threat !== "NORMAL") {
+          ctx.fillStyle = threat === "DDOS" ? C.red : C.amber;
+          ctx.font = 'bold 9px "Share Tech Mono",monospace';
+          ctx.fillText(`[IDS: ${threat}]`, cx, cy + r + 27);
+        } else if (isBS && anomaly) {
+          ctx.fillStyle = C.amber;
+          ctx.font = 'bold 9px "Share Tech Mono",monospace';
+          ctx.fillText("[ANOMALY DETECTED]", cx, cy + r + 27);
+        } else {
+          ctx.fillStyle = "rgba(0, 255, 157, 0.75)";
+          ctx.font = '8px "Share Tech Mono",monospace';
+          ctx.fillText("● ONLINE", cx, cy + r + 27);
+        }
+        
+        ctx.restore();
+      });
+
+      // UEs: Miniature Smartphones
+      visualUEs.forEach((u) => {
+        const ux = mx(u.x),
+          uy = my(u.y);
+
+        const phoneW = 9;
+        const phoneH = 15;
+        ctx.save();
+
+        // Phone Body
+        ctx.fillStyle = "#04070f";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(ux - phoneW / 2, uy - phoneH / 2, phoneW, phoneH, 1.8);
+        else ctx.rect(ux - phoneW / 2, uy - phoneH / 2, phoneW, phoneH);
+        ctx.fill();
+
+        ctx.strokeStyle = C.ue;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Screen Glow
+        const hasConnection = u.connected_bs !== null && u.connected_bs !== undefined;
+        const screenGrd = ctx.createLinearGradient(ux, uy - phoneH / 2, ux, uy + phoneH / 2);
+        screenGrd.addColorStop(0, "rgba(255, 184, 77, 0.04)");
+        screenGrd.addColorStop(1, hasConnection ? "rgba(255, 184, 77, 0.18)" : "rgba(100, 100, 100, 0.05)");
+
+        ctx.fillStyle = screenGrd;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(ux - phoneW / 2 + 0.8, uy - phoneH / 2 + 1.5, phoneW - 1.6, phoneH - 3.2, 0.8);
+        else ctx.rect(ux - phoneW / 2 + 0.8, uy - phoneH / 2 + 1.5, phoneW - 1.6, phoneH - 3.2);
+        ctx.fill();
+
+        // Notch/Speaker
+        ctx.fillStyle = "#04070f";
+        ctx.fillRect(ux - 1.5, uy - phoneH / 2 + 0.5, 3, 1);
+
+        // Signal bars (miniature bars at top right of the phone screen)
+        if (hasConnection) {
+          ctx.fillStyle = C.green;
+          ctx.fillRect(ux + 0.8, uy - phoneH / 2 + 3, 0.6, 1);
+          ctx.fillRect(ux + 1.8, uy - phoneH / 2 + 2.2, 0.6, 1.8);
+          ctx.fillRect(ux + 2.8, uy - phoneH / 2 + 1.4, 0.6, 2.6);
+        } else {
+          // Offline/No signal indicator (red dot)
+          ctx.fillStyle = C.red;
+          ctx.beginPath();
+          ctx.arc(ux + 2, uy - phoneH / 2 + 2, 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Home indicator bar at screen bottom
+        ctx.strokeStyle = "rgba(255, 184, 77, 0.35)";
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(ux - 1.5, uy + phoneH / 2 - 1.2);
+        ctx.lineTo(ux + 1.5, uy + phoneH / 2 - 1.2);
+        ctx.stroke();
+
+        ctx.restore();
+      });
+
+      // ── Cyberpunk Holographic HUD Tooltip on Node Hover ──
+      let hoveredNode = null;
+      visualNodes.forEach(n => {
+        const cx = mx(n.x), cy = my(n.y);
+        const isBS = n.type === "base_station";
+        const r = isBS ? R_BS : R_ES;
+        const dist = Math.hypot(mouseX - cx, mouseY - cy);
+        if (dist <= r + 8) {
+          hoveredNode = n;
+        }
+      });
+
+      if (hoveredNode) {
+        const cx = mx(hoveredNode.x), cy = my(hoveredNode.y);
+        const isBS = hoveredNode.type === "base_station";
+        const col = isBS ? C.gnb : C.mec;
+
+        const pred = predictionsData[hoveredNode.id];
+        const threat = pred ? pred.threat_level : "NORMAL";
+        const confidence = pred ? pred.threat_confidence : 1.0;
+
+        // Tooltip size
+        const w = 150;
+        const h = isBS ? (threat !== "NORMAL" ? 102 : 90) : 78;
+
+        let tx = cx + 25;
+        let ty = cy - 40;
+
+        // Screen edge protection
+        if (tx + w > W) tx = cx - w - 25;
+        if (ty < 10) ty = 10;
+        if (ty + h > H) ty = H - h - 10;
+
+        // Callout line
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(tx + (tx < cx ? w : 0), ty + h / 2);
+        ctx.strokeStyle = col + "55";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Hologram panel background
+        ctx.fillStyle = "rgba(4, 7, 15, 0.88)";
+        ctx.strokeStyle = col + "cc";
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(tx, ty, w, h);
+        ctx.strokeRect(tx, ty, w, h);
+
+        // Corner brackets
+        ctx.fillStyle = col;
+        ctx.fillRect(tx - 1, ty - 1, 6, 2);
+        ctx.fillRect(tx - 1, ty - 1, 2, 6);
+        ctx.fillRect(tx + w - 5, ty - 1, 6, 2);
+        ctx.fillRect(tx + w - 1, ty - 1, 2, 6);
+        ctx.fillRect(tx - 1, ty + h - 1, 6, 2);
+        ctx.fillRect(tx - 1, ty + h - 5, 2, 6);
+        ctx.fillRect(tx + w - 5, ty + h - 1, 6, 2);
+        ctx.fillRect(tx + w - 1, ty + h - 5, 2, 6);
+
+        // Text content
+        ctx.fillStyle = "#ffffff";
+        ctx.font = 'bold 9.5px "Share Tech Mono",monospace';
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(hoveredNode.id, tx + 8, ty + 8);
+
+        ctx.fillStyle = col + "bb";
+        ctx.font = '8px "Share Tech Mono",monospace';
+        ctx.fillText("TYPE: " + (isBS ? "gNB BASE STATION" : "EDGE SERVER"), tx + 8, ty + 21);
+
+        ctx.fillStyle = !hoveredNode.active ? C.red : (threat !== "NORMAL" ? (threat === "DDOS" ? C.red : C.amber) : C.green);
+        ctx.font = '8.5px "Share Tech Mono",monospace';
+        ctx.fillText("STATUS: " + (!hoveredNode.active ? "FAULT" : (threat !== "NORMAL" ? threat + " ALERT!" : "ACTIVE")), tx + 8, ty + 31);
+
+        ctx.fillStyle = "rgba(176, 200, 232, 0.9)";
+        ctx.font = '8.5px "Share Tech Mono",monospace';
+        ctx.fillText("LOAD: " + Math.round(hoveredNode.load * 100) + "%", tx + 8, ty + 42);
+
+        const anomaly = pred ? pred.anomaly : false;
+        ctx.fillStyle = anomaly ? C.red : C.green;
+        ctx.fillText("ANOMALY: " + (anomaly ? "DETECTED!" : "CLEAR"), tx + 8, ty + 53);
+
+        ctx.fillStyle = "rgba(176, 200, 232, 0.9)";
+        ctx.fillText("LATENCY: " + (hoveredNode.latency ? hoveredNode.latency.toFixed(2) + "ms" : "N/A"), tx + 8, ty + 64);
+
+        if (isBS) {
+          ctx.fillText("UE COUNT: " + (hoveredNode.connected_ues || 0), tx + 8, ty + 75);
+          if (threat !== "NORMAL") {
+            ctx.fillStyle = threat === "DDOS" ? C.red : C.amber;
+            ctx.fillText("IDS CONF: " + Math.round(confidence * 100) + "%", tx + 8, ty + 86);
+          }
+        }
+      }
+
+      // ── Cyberpunk Red Targeting Cursor Overlay ──
+      if (attackPlacementMode && mouseX > 0 && mouseY > 0) {
+        ctx.save();
+        const scopeCol = attackPlacementMode === "ddos" ? C.red : C.amber;
+        ctx.strokeStyle = scopeCol;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, 10, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Outer reticle marks
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, 16, 0, Math.PI * 2);
+        ctx.setLineDash([4, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Center crosshairs
+        ctx.beginPath();
+        ctx.moveTo(mouseX - 20, mouseY);
+        ctx.lineTo(mouseX + 20, mouseY);
+        ctx.moveTo(mouseX, mouseY - 20);
+        ctx.lineTo(mouseX, mouseY + 20);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      frameCount++;
+    }
+
+    function drawWaiting() {
+      ctx.fillStyle = "#1a2a4a44";
+      ctx.font = '12px "Share Tech Mono",monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Connecting to Python backend...", W / 2, H / 2);
+      ctx.fillStyle = "#5a7a9a";
+      ctx.font = '10px "Share Tech Mono",monospace';
+      ctx.fillText(
+        "Make sure server.py is running on port 8000",
+        W / 2,
+        H / 2 + 24,
+      );
+    }
+
+    // ── Log ───────────────────────────────────────────────────────────────────────
+    function addLog(msg, cls = "") {
+      const box = document.getElementById("log");
+      const t = String(logCount).padStart(4, "0");
+
+      let badgeType = "sys";
+      let badgeLabel = "SYS";
+      if (cls === "info") { badgeType = "info"; badgeLabel = "INFO"; }
+      else if (cls === "warn") { badgeType = "warn"; badgeLabel = "WARN"; }
+      else if (cls === "err") { badgeType = "err"; badgeLabel = "ALERT"; }
+      else if (cls === "ai") { badgeType = "ai"; badgeLabel = "IDS"; }
+
+      const line = document.createElement("div");
+      line.className = "log-line";
+      line.innerHTML = `<span class="log-ts">[${t}]</span><span class="log-badge ${badgeType}">${badgeLabel}</span><span class="log-msg">${msg}</span>`;
+      box.appendChild(line);
+      if (box.children.length > 80) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+      logCount++;
+    }
+
+    // ── Send commands to Python backend ──────────────────────────────────────────
+    async function cmd(command, extra = {}) {
+      try {
+        await fetch("/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cmd: command, ...extra }),
+        });
+      } catch (e) {
+        addLog("Command failed — is server.py running?", "err");
+      }
+    }
+
+    function onTraffic(v) {
+      const val = (v / 10).toFixed(1);
+      document.getElementById("lbl-traf").textContent = val + "x";
+      cmd("set_traffic", { value: parseFloat(val) });
+    }
+
+    function onUEs(v) {
+      document.getElementById("lbl-ue").textContent = v;
+      cmd("set_ues", { value: parseInt(v) });
+    }
+
+    function setScenario(s) {
+      document
+        .querySelectorAll(".scenario-row .btn")
+        .forEach((b) => (b.className = "btn"));
+      document.getElementById("sc-" + s).className = "btn on";
+      cmd("set_scenario", { scenario: s });
+      addLog("Scenario → " + s.toUpperCase(), "warn");
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-content").forEach((el) => {
+        el.style.display = "none";
+      });
+      const activeContent = document.getElementById(tabId);
+      if (activeContent) {
+        activeContent.style.display = "flex";
+      }
+
+      document.querySelectorAll(".side-tabs .tab-btn").forEach((btn) => {
+        btn.classList.remove("active");
+      });
+      const activeBtn = document.getElementById("btn-" + tabId);
+      if (activeBtn) {
+        activeBtn.classList.add("active");
+      }
+    }
+
+    // ── Boot & Dynamic Topology Controls ──────────────────────────────────────────
+    let draggedNode = null;
+    let placementMode = null; // null, 'base_station', 'edge_server'
+
+    function rx(px) {
+      return ((px - W * 0.075) / (W * 0.85)) * pyArea;
+    }
+    function ry(py) {
+      return ((py - H * 0.075) / (H * 0.85)) * pyArea;
+    }
+
+    function togglePlacementMode(type) {
+      const btnBS = document.getElementById("btn-add-bs");
+      const btnES = document.getElementById("btn-add-es");
+
+      if (type !== null && attackPlacementMode) {
+        toggleAttackPlacementMode(null);
+      }
+
+      if (placementMode === type || type === null) {
+        placementMode = null;
+        btnBS.className = "btn";
+        btnES.className = "btn";
+        canvas.style.cursor = "default";
+      } else {
+        placementMode = type;
+        btnBS.className = type === "base_station" ? "btn on-green" : "btn";
+        btnES.className = type === "edge_server" ? "btn on-purple" : "btn";
+        canvas.style.cursor = "crosshair";
+        addLog("Click on the map to place a new " + (type === "base_station" ? "gNB Station" : "Edge Server"), "info");
+      }
+    }
+
+    function toggleAttackPlacementMode(type) {
+      const btnDDoS = document.getElementById("btn-ddos");
+      const btnJam = document.getElementById("btn-jamming");
+
+      if (type !== null && placementMode) {
+        togglePlacementMode(null);
+      }
+
+      if (attackPlacementMode === type || type === null) {
+        attackPlacementMode = null;
+        if (btnDDoS) btnDDoS.className = "btn";
+        if (btnJam) btnJam.className = "btn";
+        canvas.style.cursor = "default";
+      } else {
+        attackPlacementMode = type;
+        if (btnDDoS) btnDDoS.className = type === "ddos" ? "btn on-red" : "btn";
+        if (btnJam) btnJam.className = type === "jamming" ? "btn on-amber" : "btn";
+        canvas.style.cursor = "crosshair";
+        addLog("Click on a gNB Base Station to target with " + type.toUpperCase() + " attack", "warn");
+      }
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      if (placementMode) {
+        const simX = rx(clickX);
+        const simY = ry(clickY);
+        cmd("add_node", { type: placementMode, x: simX, y: simY });
+        addLog("Spawning new " + (placementMode === "base_station" ? "gNB Station" : "Edge Server") + "...", "info");
+        togglePlacementMode(null);
+        return;
+      }
+
+      if (attackPlacementMode) {
+        let clickedNode = null;
+        visualNodes.forEach((n) => {
+          const cx = mx(n.x), cy = my(n.y);
+          const r = n.type === "base_station" ? R_BS : R_ES;
+          const dist = Math.hypot(clickX - cx, clickY - cy);
+          if (dist <= r + 8 && n.type === "base_station") {
+            clickedNode = n;
+          }
+        });
+
+        if (clickedNode) {
+          cmd("trigger_attack", { node_id: clickedNode.id, type: attackPlacementMode });
+          addLog(`Launching ${attackPlacementMode.toUpperCase()} attack on ${clickedNode.id}...`, "warn");
+        } else {
+          addLog("Attack cancelled — click a gNB Station to target", "info");
+        }
+        toggleAttackPlacementMode(null);
+        return;
+      }
+
+      // Check if cursor clicked a node
+      let clickedNode = null;
+      visualNodes.forEach((n) => {
+        const cx = mx(n.x), cy = my(n.y);
+        const r = n.type === "base_station" ? R_BS : R_ES;
+        const dist = Math.hypot(clickX - cx, clickY - cy);
+        if (dist <= r + 8) {
+          clickedNode = n;
+        }
+      });
+
+      if (clickedNode) {
+        draggedNode = clickedNode;
+        addLog("Dragging " + draggedNode.id, "info");
+      }
+    });
+
+    canvas.addEventListener("dblclick", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      let clickedNode = null;
+      visualNodes.forEach((n) => {
+        const cx = mx(n.x), cy = my(n.y);
+        const r = n.type === "base_station" ? R_BS : R_ES;
+        const dist = Math.hypot(clickX - cx, clickY - cy);
+        if (dist <= r + 8 && n.type === "base_station") {
+          clickedNode = n;
+        }
+      });
+
+      if (clickedNode && clickedNode.attack_state) {
+        cmd("restore_node", { node_id: clickedNode.id });
+        addLog(`Restoring ${clickedNode.id}...`, "info");
+      }
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = e.clientX - rect.left;
+      mouseY = e.clientY - rect.top;
+
+      if (draggedNode) {
+        draggedNode.x = rx(mouseX);
+        draggedNode.y = ry(mouseY);
+        draggedNode.x = Math.max(10, Math.min(pyArea - 10, draggedNode.x));
+        draggedNode.y = Math.max(10, Math.min(pyArea - 10, draggedNode.y));
+      }
+    });
+
+    function endDrag() {
+      if (draggedNode) {
+        cmd("move_node", { node_id: draggedNode.id, x: draggedNode.x, y: draggedNode.y });
+        addLog("Moved " + draggedNode.id + " to " + Math.round(draggedNode.x) + ", " + Math.round(draggedNode.y), "info");
+        draggedNode = null;
+      }
+    }
+
+    canvas.addEventListener("mouseup", endDrag);
+
+    canvas.addEventListener("mouseleave", () => {
+      mouseX = -1000;
+      mouseY = -1000;
+      endDrag();
+    });
+
+    window.addEventListener("resize", () => {
+      resize();
+      draw();
+    });
+    resize();
+    drawWaiting();
+    connectWS();
+    addLog("Dashboard initialized — connecting to Python backend...", "info");
+
+    // Render loop independent of WebSocket
+    setInterval(() => {
+      draw();
+    }, 33);
+  </script>
+</body>
+
+</html>
